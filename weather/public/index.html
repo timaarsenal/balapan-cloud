@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Погода и курс</title>
+  <style>
+    :root {
+      --bg: #F6F5F0;
+      --card: #FFFFFF;
+      --text: #1F2328;
+      --muted: #5F6670;
+      --primary: #4F7A63;
+      --chick: #F5C66B;
+      --error-bg: #FBE9DF;
+      --error: #9A3B1E;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161A18;
+        --card: #212724;
+        --text: #EEF1EF;
+        --muted: #A7B0AB;
+        --primary: #8DBA9F;
+        --error-bg: #3A2520;
+        --error: #F2A98C;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    main { max-width: 520px; margin: 0 auto; padding: 32px 16px 48px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    header svg { width: 44px; height: 44px; flex: none; }
+    h1 { font-size: 24px; margin: 0; }
+    .sub { color: var(--muted); margin: 0; font-size: 14px; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+    }
+    .card h2 { font-size: 15px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+    .temp { font-size: 44px; font-weight: 700; margin: 0; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid rgb(127 127 127 / 0.15); }
+    .row:first-of-type { border-top: 0; }
+    .status { color: var(--muted); padding: 24px 0; text-align: center; }
+    .error { background: var(--error-bg); color: var(--error); border-radius: 16px; padding: 16px 20px; margin-bottom: 16px; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .link { background: none; color: var(--muted); padding: 0; font-size: 14px; text-decoration: underline; }
+    .note { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <ellipse cx="60" cy="70" rx="38" ry="34" fill="#F5C66B"/>
+        <circle cx="60" cy="44" r="24" fill="#F5C66B"/>
+        <circle cx="52" cy="42" r="3.5" fill="#1F2328"/>
+        <circle cx="68" cy="42" r="3.5" fill="#1F2328"/>
+        <path d="M55 51 L60 57 L65 51 Z" fill="#E8894A"/>
+      </svg>
+      <div>
+        <h1>Погода и курс</h1>
+        <p class="sub">Данные приходят одновременно через Promise.all</p>
+      </div>
+    </header>
+
+    <div id="content"></div>
+
+    <div class="actions">
+      <button id="reload" type="button">Обновить</button>
+      <button id="break" class="link" type="button">Показать, как выглядит ошибка</button>
+    </div>
+  </main>
+
+  <script>
+    const content = document.getElementById("content");
+    const reloadButton = document.getElementById("reload");
+    const breakButton = document.getElementById("break");
+
+    // Экранируем текст, чтобы данные из API не превратились в HTML
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    }
+
+    function render(data) {
+      const w = data.weather;
+      const rates = Object.entries(data.rates)
+        .map(([code, kzt]) => `<div class="row"><span>1 ${escapeHtml(code)}</span><strong>${kzt.toFixed(2)} ₸</strong></div>`)
+        .join("");
+      content.innerHTML = `
+        <section class="card">
+          <h2>Погода · ${escapeHtml(data.city)}</h2>
+          <p class="temp">${Math.round(w.temperature)} °C</p>
+          <div>${escapeHtml(w.description)}, ветер ${escapeHtml(w.wind)} км/ч</div>
+          <div class="note">Время замера: ${escapeHtml(w.time.replace("T", " "))}</div>
+        </section>
+        <section class="card">
+          <h2>Курс к тенге</h2>
+          ${rates}
+          <div class="note">Обновлено: ${escapeHtml(data.ratesUpdatedAt)}</div>
+        </section>`;
+    }
+
+    // async/await + try/catch: пока ждём — «Загружаю…», при ошибке — понятный текст
+    async function load(url = "/api") {
+      reloadButton.disabled = true;
+      content.innerHTML = `<p class="status">Загружаю…</p>`;
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error ?? `Сервер ответил ${response.status}`);
+        }
+        render(data);
+      } catch (error) {
+        const reason = error instanceof TypeError
+          ? "Нет связи с сервером. Проверьте интернет."
+          : error.message;
+        content.innerHTML = `
+          <div class="error">
+            <strong>Не получилось загрузить погоду и курс.</strong><br>
+            ${escapeHtml(reason)}<br>
+            Нажмите «Обновить», чтобы попробовать ещё раз.
+          </div>`;
+      } finally {
+        reloadButton.disabled = false;
+      }
+    }
+
+    reloadButton.addEventListener("click", () => load());
+    // Специально запрашиваем несуществующий адрес, чтобы увидеть обработку ошибки
+    breakButton.addEventListener("click", () => load("/api-nope"));
+
+    load();
+  </script>
+</body>
+</html>

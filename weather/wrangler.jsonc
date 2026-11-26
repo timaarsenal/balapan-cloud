@@ -1,0 +1,11 @@
+{
+  // Worker с погодой и курсом валют + страница из папки public
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "weather",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Файлы из public/ отдаются как есть: / → public/index.html.
+  // Всё, чего нет в public/ (например /api), обрабатывает src/index.ts.
+  "assets": { "directory": "./public" },
+  "observability": { "enabled": true }
+}

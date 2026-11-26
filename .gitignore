@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+# Сгенерированные типы Cloudflare: создаются командой npm run check
+worker-configuration.d.ts
+# Секреты для локального запуска. В репозиторий НЕ попадают.
+.dev.vars
+.env
